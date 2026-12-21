@@ -72,6 +72,7 @@ const staticFiles = new Map([
   ['/', ['text/html; charset=utf-8', 'index.html']],
   ['/style.css', ['text/css; charset=utf-8', 'style.css']],
   ['/app.js', ['text/javascript; charset=utf-8', 'app.js']],
+  ['/afterwork.webp', ['image/webp', 'afterwork.webp']],
 ].map(([route, [type, file]]) => [route, [type, readFileSync(new URL('./public/' + file, import.meta.url))]]));
 
 function sessionToken(req) {
