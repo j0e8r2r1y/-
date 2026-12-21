@@ -187,14 +187,14 @@ button:hover:not(:disabled) { background: #ffcd9e; }
 .controls button, .secondary { color: #4c364e; background: transparent; border-color: #b89eaa; }
 .controls button { width: 46px; border-radius: 50%; padding: 0 0 4px; font-size: 1.7rem; line-height: 1; }
 .controls .rotation-toggle { width: auto; padding: 0 .65rem; border-radius: 24px; font-size: .83rem; white-space: nowrap; }
-.carousel { overflow: hidden; perspective: 950px; }
+.carousel { overflow: hidden; }
 .carousel:focus-visible { outline: 2px solid #b34f2d; outline-offset: 3px; border-radius: 14px; }
 .carousel.is-interactive { touch-action: pan-y pinch-zoom; cursor: grab; user-select: none; }
 .carousel.is-dragging { cursor: grabbing; }
 .cards {
   min-height: 358px;
   display: grid;
-  align-items: start;
+  align-items: end;
   justify-items: center;
   padding-block: 32px 56px;
 }
@@ -226,11 +226,11 @@ button:hover:not(:disabled) { background: #ffcd9e; }
 }
 .cards .ticket {
   grid-area: 1 / 1;
-  width: min(440px, 77%);
+  width: min(400px, 64%);
   opacity: var(--card-alpha, 0);
   transform: translate3d(var(--card-x, 0px), var(--card-y, 0px), 0)
-    rotate(var(--card-tilt, 0deg)) rotateY(var(--card-turn, 0deg)) scale(var(--card-scale, 1));
-  transform-origin: center 45%;
+    rotateY(var(--card-turn, 0deg)) scale(var(--card-scale, 1));
+  transform-origin: center bottom;
   backface-visibility: hidden;
 }
 .tone-1 { --tint: #c9dfad; --wash: #e8ecd7; }

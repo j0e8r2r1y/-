@@ -33,7 +33,7 @@ let rotationResumeAt = 0;
 let rotationVisible = false;
 let rotationPaused = false;
 let drag = null;
-let arcRadius = 0;
+let arcSpacing = 0;
 
 async function api(path, data) {
   const options = data === undefined ? {} : {
@@ -160,6 +160,12 @@ function wrapIndex(index, length) {
   return ((index % length) + length) % length;
 }
 
+function measureArc() {
+  const width = tickets[0]?.card.offsetWidth ?? 0;
+  // Reserve a full unrotated card width plus a visible gap at every point on the arc.
+  arcSpacing = width + Math.max(12, Math.round(width * .055));
+}
+
 function drawArc(position) {
   rotationPosition = position;
   const count = tickets.length;
@@ -169,19 +175,19 @@ function drawArc(position) {
   const indexLabel = `${selected + 1} / ${members.length}`;
   const index = byId('card-index');
   if (index.textContent !== indexLabel) index.textContent = indexLabel;
+  const fadeEdge = count === 3 ? 1.48 : 1.75;
   tickets.forEach(({ card }, index) => {
-    // The hidden rear half is where each card wraps around the loop.
     const offset = wrapIndex(index - position + count / 2, count) - count / 2;
     const distance = Math.abs(offset);
-    const angle = Math.max(-1.75, Math.min(1.75, offset)) * Math.PI / 3;
-    const depth = (1 - Math.cos(angle)) / 2;
+    const angle = Math.max(-fadeEdge, Math.min(fadeEdge, offset)) * .72;
+    const depth = 1 - Math.cos(angle);
+    const opacity = Math.max(0, Math.min(1, (fadeEdge - distance) / .55));
     const isFront = index === front;
-    card.style.setProperty('--card-x', `${Math.sin(angle) * arcRadius}px`);
-    card.style.setProperty('--card-y', `${depth * 58}px`);
-    card.style.setProperty('--card-scale', String(1 - depth * .36));
+    card.style.setProperty('--card-x', `${offset * arcSpacing}px`);
+    card.style.setProperty('--card-y', `${-depth * 46}px`);
+    card.style.setProperty('--card-scale', String(1 - depth * .22));
     card.style.setProperty('--card-turn', `${-angle * 29}deg`);
-    card.style.setProperty('--card-tilt', `${offset * 5}deg`);
-    card.style.setProperty('--card-alpha', String(Math.max(0, Math.min(1, (1.48 - distance) * 1.8))));
+    card.style.setProperty('--card-alpha', String(opacity));
     card.style.zIndex = String(Math.round((2 - distance) * 100));
     card.classList.toggle('is-center', isFront);
     card.setAttribute('aria-hidden', String(!isFront));
@@ -238,6 +244,7 @@ function renderMembers(newMembers, focusId = members[selected]?.id) {
   // With two friends, duplicate the rear slots so both drag directions stay continuous.
   if (members.length === 2) tickets.push(...members.map(ticket));
   cards.replaceChildren(...tickets.map(({ card }) => card));
+  measureArc();
   if (!members.length) {
     const empty = document.createElement('p');
     empty.className = 'empty';
@@ -357,7 +364,7 @@ carousel.addEventListener('pointermove', event => {
     if (Math.abs(dx) < 8 || Math.abs(dx) <= Math.abs(event.clientY - drag.y)) return;
     drag.horizontal = true;
   }
-  drawArc(drag.from - dx / Math.max(92, arcRadius * .8));
+  drawArc(drag.from - dx / Math.max(1, arcSpacing));
 });
 
 function endDrag(event) {
@@ -376,8 +383,8 @@ new IntersectionObserver(([entry]) => {
   scheduleRotation();
 }, { threshold: .25 }).observe(carousel);
 
-new ResizeObserver(([entry]) => {
-  arcRadius = Math.min(325, entry.contentRect.width * .36);
+new ResizeObserver(() => {
+  measureArc();
   drawArc(rotationPosition);
 }).observe(carousel);
 
