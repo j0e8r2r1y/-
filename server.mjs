@@ -28,6 +28,10 @@ db.exec(`
     passcode_hash TEXT NOT NULL,
     expires INTEGER NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS member_roles (
+    member_id INTEGER PRIMARY KEY REFERENCES members(id) ON DELETE CASCADE,
+    role_id TEXT NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS attempts (
     id INTEGER PRIMARY KEY,
     client TEXT NOT NULL,
@@ -65,6 +69,10 @@ if (!groupCode || groupCode.length < 12 || groupCode.length > 128 || groupCode !
   throw new Error('GROUP_CODE 須為 12 至 128 字元，首尾不要留空白。');
 }
 const groupHash = hash(groupCode);
+const roles = JSON.parse(readFileSync(new URL('./roles.json', import.meta.url), 'utf8'));
+const roleIds = new Set(roles.map(role => role.id));
+const memberQuery = `SELECT members.id, nickname, departure, note, member_roles.role_id AS role
+  FROM members LEFT JOIN member_roles ON member_roles.member_id = members.id`;
 const cookieName = secure ? '__Host-countdown' : 'countdown';
 const cookie = (value, age) =>
   `${cookieName}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${secure ? '; Secure' : ''}`;
@@ -73,7 +81,9 @@ const staticFiles = new Map([
   ['/style.css', ['text/css; charset=utf-8', 'style.css']],
   ['/app.js', ['text/javascript; charset=utf-8', 'app.js']],
   ['/afterwork.webp', ['image/webp', 'afterwork.webp']],
+  ['/roles.webp', ['image/webp', 'roles.webp']],
 ].map(([route, [type, file]]) => [route, [type, readFileSync(new URL('./public/' + file, import.meta.url))]]));
+staticFiles.set('/roles.js', ['text/javascript; charset=utf-8', 'globalThis.roleOptions = ' + JSON.stringify(roles) + ';']);
 
 function sessionToken(req) {
   return (req.headers.cookie || '').split(/; */)
@@ -133,11 +143,11 @@ async function handle(req, res) {
   }
   if (req.method === 'GET' && path === '/api/members') {
     if (!hasSession(req)) return json(res, 401, { error: '請輸入群組通行碼。' });
-    const members = db.prepare('SELECT id, nickname, departure, note FROM members ORDER BY id').all();
+    const members = db.prepare(memberQuery + ' ORDER BY members.id').all();
     return json(res, 200, { members });
   }
 
-  const actions = ['/api/login', '/api/logout', '/api/editor', '/api/departure'];
+  const actions = ['/api/login', '/api/logout', '/api/editor', '/api/role', '/api/departure'];
   if (req.method !== 'POST' || !actions.includes(path)) return json(res, 404, { error: '找不到這個頁面。' });
   if (req.headers.origin !== siteUrl.origin ||
       req.headers['content-type']?.split(';')[0] !== 'application/json') {
@@ -186,9 +196,18 @@ async function handle(req, res) {
   }
 
   const key = isToken(body.token) ? hash(body.token) : '';
-  const member = db.prepare('SELECT id, nickname, departure, note FROM members WHERE token_hash = ?').get(key);
+  const member = db.prepare(memberQuery + ' WHERE token_hash = ?').get(key);
   if (!member) return json(res, 403, { error: '專屬連結無效或已更新，請向主揪索取。' });
   if (path === '/api/editor') return json(res, 200, { member });
+  if (path === '/api/role') {
+    if (!roleIds.has(body.role)) return json(res, 400, { error: '請從列表中選一個角色。' });
+    const result = db.prepare(
+      'INSERT INTO member_roles (member_id, role_id) SELECT id, ? FROM members WHERE id = ? AND token_hash = ? ' +
+      'ON CONFLICT(member_id) DO UPDATE SET role_id = excluded.role_id',
+    ).run(body.role, member.id, key);
+    if (!result.changes) return json(res, 403, { error: '專屬連結已更新，請向主揪索取。' });
+    return json(res, 200, { role: body.role });
+  }
 
   const departure = canonicalDeparture(body.departure);
   const note = typeof body.note === 'string' ? body.note.trim() : '';

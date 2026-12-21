@@ -1,0 +1,22 @@
+[
+  {"id":"tiger","name":"鎮山的虎"},
+  {"id":"wolf","name":"善戰的狼"},
+  {"id":"eagle","name":"遠見的鷹"},
+  {"id":"leopard","name":"敏捷的豹"},
+  {"id":"fox","name":"狡詐的狐"},
+  {"id":"bucket","name":"裝飯的桶"},
+  {"id":"fish","name":"划水的魚"},
+  {"id":"horse","name":"害群的馬"},
+  {"id":"sheep","name":"替罪的羊"},
+  {"id":"grass","name":"牆頭的草"},
+  {"id":"drum","name":"退堂的鼓"},
+  {"id":"bird","name":"出頭的鳥"},
+  {"id":"turtle","name":"縮頭的龜"},
+  {"id":"ox","name":"累死的牛"},
+  {"id":"donkey","name":"生產的驢"},
+  {"id":"hero","name":"背鍋的俠"},
+  {"id":"rooster","name":"儆猴的雞"},
+  {"id":"dog","name":"看門的狗"},
+  {"id":"pig","name":"懶散的豬"},
+  {"id":"stick","name":"攪屎的棍"}
+]

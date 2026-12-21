@@ -2,6 +2,10 @@ const byId = id => document.getElementById(id);
 const gate = byId('gate');
 const gateForm = byId('gate-form');
 const editorForm = byId('editor-form');
+const rolesForm = byId('roles-form');
+const roleFieldset = byId('role-options');
+const saveRole = byId('save-role');
+const roleStatus = byId('role-status');
 const carousel = byId('carousel');
 const cards = byId('cards');
 const preview = byId('preview');
@@ -11,6 +15,7 @@ const rotationToggle = byId('rotation-toggle');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const rotationStepMs = 8000;
 const interactionPauseMs = 2000;
+const roles = new Map(globalThis.roleOptions.map((role, index) => [role.id, { ...role, index }]));
 const formatter = new Intl.DateTimeFormat('zh-TW', {
   timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit',
   hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
@@ -18,6 +23,10 @@ const formatter = new Intl.DateTimeFormat('zh-TW', {
 
 let editToken = new URLSearchParams(location.hash.slice(1)).get('edit') || '';
 if (editToken) history.replaceState(null, '', location.pathname + location.search);
+// A pasted invitation can change only the fragment of an already open group page.
+window.addEventListener('hashchange', () => {
+  if (new URLSearchParams(location.hash.slice(1)).has('edit')) location.reload();
+});
 let members = [];
 let selected = 0;
 let editorMember = null;
@@ -34,6 +43,32 @@ let rotationVisible = false;
 let rotationPaused = false;
 let drag = null;
 let arcSpacing = 0;
+
+function roleArt(index) {
+  const icon = document.createElement('span');
+  icon.className = 'role-art';
+  icon.setAttribute('aria-hidden', 'true');
+  icon.style.setProperty('--role-x', (index % 5) * 25 + '%');
+  icon.style.setProperty('--role-y', Math.floor(index / 5) * 100 / 3 + '%');
+  return icon;
+}
+
+for (const { id, name, index } of roles.values()) {
+  const label = document.createElement('label');
+  const radio = document.createElement('input');
+  const tile = document.createElement('span');
+  const text = document.createElement('span');
+  label.className = 'role-option';
+  radio.type = 'radio';
+  radio.name = 'role';
+  radio.value = id;
+  radio.className = 'sr-only';
+  tile.className = 'role-option-body';
+  text.textContent = name;
+  tile.append(roleArt(index), text);
+  label.append(radio, tile);
+  byId('role-grid').append(label);
+}
 
 async function api(path, data) {
   const options = data === undefined ? {} : {
@@ -74,6 +109,11 @@ function showSite(visible) {
   byId('code').value = '';
   editorForm.reset();
   editorForm.hidden = true;
+  rolesForm.reset();
+  roleFieldset.disabled = true;
+  saveRole.hidden = true;
+  saveRole.disabled = true;
+  roleStatus.textContent = '';
   preview.hidden = true;
   editorMember = null;
   members = [];
@@ -108,11 +148,20 @@ function countdown(member) {
   };
 }
 
+function applyTicketRole(card, id) {
+  const badge = card.querySelector('.ticket-role');
+  const role = roles.get(id);
+  badge.hidden = !role;
+  badge.replaceChildren();
+  if (role) badge.append(roleArt(role.index), role.name);
+}
+
 function ticket(member) {
   const card = byId('ticket-template').content.firstElementChild.cloneNode(true);
   card.classList.add('tone-' + (member.id - 1) % 4);
   card.querySelector('.monogram').textContent = Array.from(member.nickname).slice(0, 2).join('');
   card.querySelector('h3').textContent = member.nickname;
+  applyTicketRole(card, member.role);
   const note = card.querySelector('.ticket-note');
   note.textContent = member.note;
   const date = timeOf(member.departure);
@@ -274,6 +323,9 @@ async function loadEditor() {
     byId('editor-intro').textContent = '儲存後，大家就能看到你的倒數。';
     byId('editor-status').textContent = '';
     editorForm.hidden = false;
+    roleFieldset.disabled = false;
+    rolesForm.elements.role.value = member.role ?? '';
+    saveRole.hidden = false;
     byId('edit-section').scrollIntoView({ block: 'start' });
   } catch (error) {
     if (signedIn) {
@@ -399,6 +451,35 @@ function changes() {
   return { departure: byId('departure').value, note: byId('note').value.trim() };
 }
 
+rolesForm.addEventListener('change', () => {
+  roleStatus.textContent = '';
+  saveRole.disabled = rolesForm.elements.role.value === editorMember?.role;
+});
+
+rolesForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const role = rolesForm.elements.role.value;
+  if (!editorMember || !roles.has(role)) return;
+  const memberId = editorMember.id;
+  roleFieldset.disabled = true;
+  saveRole.disabled = true;
+  try {
+    const result = await api('role', { token: editToken, role });
+    if (editorMember?.id !== memberId) return;
+    editorMember.role = result.role;
+    if (draft) applyTicketRole(draft.card, result.role);
+    renderMembers(members.map(member => member.id === memberId ? { ...member, role: result.role } : member));
+    roleStatus.textContent = `已儲存，你的卡片現在是「${roles.get(result.role).name}」。`;
+  } catch (error) {
+    if (signedIn) roleStatus.textContent = error.message;
+  } finally {
+    if (editorMember?.id === memberId) {
+      roleFieldset.disabled = false;
+      saveRole.disabled = rolesForm.elements.role.value === editorMember.role;
+    }
+  }
+});
+
 byId('preview-button').addEventListener('click', () => {
   if (!editorMember || !editorForm.reportValidity()) return;
   draft = ticket({ ...editorMember, ...changes() });
@@ -415,10 +496,12 @@ editorForm.addEventListener('submit', async event => {
   byId('editor-status').textContent = '';
   try {
     const { member } = await api('departure', { token: editToken, ...changes() });
-    editorMember = member;
+    editorMember = { ...editorMember, departure: member.departure, note: member.note };
     draft = null;
     preview.hidden = true;
-    renderMembers(members.map(item => item.id === member.id ? member : item), member.id);
+    renderMembers(members.map(item => item.id === member.id
+      ? { ...item, departure: member.departure, note: member.note }
+      : item), member.id);
     byId('editor-status').textContent = '已儲存，夥伴卡牌與倒數已更新。';
   } catch (error) {
     if (signedIn) byId('editor-status').textContent = error.message;

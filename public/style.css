@@ -175,9 +175,9 @@ button:hover:not(:disabled) { background: #ffcd9e; }
 .members {
   background: radial-gradient(ellipse at 50% 51%, #fffaf1 0%, transparent 59%), #f4ece5;
 }
-.members, .editor { padding-block: clamp(45px, 7.4vw, 92px); }
+.members, .roles, .editor { padding-block: clamp(45px, 7.4vw, 92px); }
 .section-top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
-.section-top h2, .editor h2 {
+.section-top h2, .roles h2, .editor h2 {
   color: #312439;
   font-size: clamp(1.6rem, 4vw, 2.75rem);
   font-weight: 850;
@@ -257,6 +257,20 @@ button:hover:not(:disabled) { background: #ffcd9e; }
   font-weight: 750;
 }
 .ticket h3 { margin-top: .62rem; font-size: 1.27rem; line-height: 1.25; }
+.ticket-role {
+  display: flex;
+  align-items: center;
+  gap: .38rem;
+  align-self: flex-start;
+  margin-top: .45rem;
+  padding: .14rem .45rem .14rem .17rem;
+  border-radius: 100px;
+  border: 1px solid #65526665;
+  background: #fff8ef;
+  font-size: .83rem;
+  font-weight: 750;
+}
+.ticket-role .role-art { width: 1.6rem; height: 1.6rem; border-radius: 50%; }
 .ticket-note { margin-block: .6rem .85rem; font-size: clamp(.98rem, 2vw, 1.16rem); font-weight: 650; line-height: 1.42; white-space: pre-wrap; }
 .ticket-note:not(:empty)::before { content: "「"; }
 .ticket-note:not(:empty)::after { content: "」"; }
@@ -271,6 +285,42 @@ button:hover:not(:disabled) { background: #ffcd9e; }
 .ticket-base > :first-child { color: #514050; font-size: .81rem; margin-bottom: .22rem; }
 .ticket-base time, .ticket-date-pending { font-weight: 750; }
 .card-index { text-align: center; color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+.roles {
+  border-top: 1px solid #ded0c8;
+  background: radial-gradient(ellipse at 88% 5%, #eee0ec, transparent 55%), #faf3e9;
+}
+#roles-intro { margin-top: .55rem; color: #554650; line-height: 1.7; }
+#role-options { min-inline-size: 0; margin: 1.45rem 0 0; border: 0; padding: 0; }
+.role-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.role-option { position: relative; cursor: pointer; }
+#role-options:disabled .role-option { cursor: default; }
+.role-option-body {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: .15rem;
+  height: 100%;
+  padding: .4rem .25rem .7rem;
+  border: 1px solid #dfcfc9;
+  border-radius: 12px;
+  background: #fff8ef;
+  color: #392a3c;
+  font-size: .93rem;
+  font-weight: 750;
+  text-align: center;
+}
+.role-art {
+  display: block;
+  flex-shrink: 0;
+  width: min(100%, 6rem);
+  aspect-ratio: 1;
+  background: url("/roles.webp") var(--role-x) var(--role-y) / 500% 400% no-repeat;
+}
+#role-options:not(:disabled) .role-option:hover .role-option-body { border-color: #a4799a; }
+.role-option input:checked + .role-option-body { border-color: #7c496d; box-shadow: inset 0 0 0 2px #7c496d; }
+.role-option input:focus-visible + .role-option-body { outline: 3px solid #b34f2d; outline-offset: 2px; }
+.roles-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .85rem; margin-top: 1rem; }
+.roles-actions .status { margin-top: 0; }
 .editor {
   border-top: 1px solid #d7c2c4;
   background: linear-gradient(110deg, #eee2e8, #f4e7de);
@@ -291,6 +341,7 @@ button:hover:not(:disabled) { background: #ffcd9e; }
   .hero-inner, .editor-grid { grid-template-columns: 1fr; }
   .hero-inner { min-height: unset; gap: 32px; padding-block: 90px 48px; }
   .hero.is-open .hero-inner { min-height: unset; padding-block: 78px 40px; }
+  .role-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (max-width: 500px) {
   .section-top { flex-wrap: wrap; gap: .55rem; }
@@ -299,6 +350,7 @@ button:hover:not(:disabled) { background: #ffcd9e; }
   .friend-countdown { min-height: 124px; }
   .countdown { gap: 3px; }
   .cards { min-height: 374px; }
+  .role-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
 }
 @media (max-width: 375px) {
   #gate-form { grid-template-columns: 1fr; }
