@@ -3,41 +3,31 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#121b28">
-  <title>下班後，下一站</title>
+  <meta name="theme-color" content="#262134">
+  <title>一起等下班</title>
   <link rel="stylesheet" href="/style.css">
   <script defer src="/app.js"></script>
 </head>
 <body>
   <main>
     <header class="hero">
-      <div class="station-lines" aria-hidden="true"></div>
       <div class="wrap hero-inner">
         <div class="hero-heading">
-          <p class="station-tag"><span></span> 下班月台</p>
-          <h1>下班後，<br><em>下一站。</em></h1>
+          <h1>一起<em>等下班</em></h1>
         </div>
         <div id="gate" class="board">
           <h2>輸入群組通行碼</h2>
           <form id="gate-form" method="post">
             <label class="sr-only" for="code">群組通行碼</label>
             <input id="code" type="password" placeholder="群組通行碼" required maxlength="128" autocomplete="off">
-            <button type="submit">進入月台 <span aria-hidden="true">↗</span></button>
+            <button type="submit">加入倒數</button>
           </form>
           <p id="gate-status" class="status" role="status"></p>
         </div>
-        <div id="hero-private" class="board" hidden>
-          <div class="board-top">
-            <p id="next-person"></p>
-            <button id="logout" type="button" class="quiet">登出</button>
-          </div>
-          <div id="countdown" class="countdown" hidden>
-            <div><strong id="days">0</strong><span>天</span></div>
-            <div><strong id="hours">00</strong><span>時</span></div>
-            <div><strong id="minutes">00</strong><span>分</span></div>
-            <div><strong id="seconds">00</strong><span>秒</span></div>
-          </div>
-          <p id="next-time" class="status"></p>
+        <button id="logout" type="button" class="quiet" hidden>登出</button>
+        <div id="hero-private" hidden>
+          <ul id="group-countdowns" aria-label="大家的下班倒數"></ul>
+          <p id="group-empty" hidden>還沒有朋友加入倒數。</p>
           <p id="site-status" role="status" class="status"></p>
         </div>
       </div>
@@ -47,7 +37,7 @@
       <section class="members" aria-labelledby="members-title">
         <div class="wrap">
           <div class="section-top">
-            <h2 id="members-title">夥伴卡牌</h2>
+            <h2 id="members-title">朋友的卡片</h2>
             <div id="controls" class="controls" hidden>
               <button type="button" id="previous" aria-label="上一張卡牌">←</button>
               <button type="button" id="next" aria-label="下一張卡牌">→</button>
@@ -85,12 +75,24 @@
       </section>
     </div>
   </main>
+  <template id="countdown-template">
+    <li class="friend-countdown">
+      <h2></h2>
+      <div class="countdown" hidden>
+        <div><strong></strong><span>天</span></div>
+        <div><strong></strong><span>時</span></div>
+        <div><strong></strong><span>分</span></div>
+        <div><strong></strong><span>秒</span></div>
+      </div>
+      <p class="countdown-state" hidden></p>
+    </li>
+  </template>
   <template id="ticket-template">
     <article class="ticket">
       <div class="ticket-top"><span class="monogram"></span><span class="ticket-state"></span></div>
       <h3></h3>
       <p class="ticket-note"></p>
-      <div class="ticket-base"><time></time><p class="ticket-clock"></p></div>
+      <div class="ticket-base"><span>最後上班時間</span><time></time></div>
     </article>
   </template>
 </body>

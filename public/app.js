@@ -5,7 +5,7 @@ const editorForm = byId('editor-form');
 const carousel = byId('carousel');
 const cards = byId('cards');
 const preview = byId('preview');
-const clockParts = ['days', 'hours', 'minutes', 'seconds'].map(byId);
+const countdowns = byId('group-countdowns');
 const formatter = new Intl.DateTimeFormat('zh-TW', {
   timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit',
   hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
@@ -19,6 +19,9 @@ let editorMember = null;
 let touchStart = null;
 let signedIn = false;
 let refreshPending = false;
+let clocks = [];
+let tickets = [];
+let draft = null;
 
 async function api(path, data) {
   const options = data === undefined ? {} : {
@@ -46,6 +49,8 @@ async function api(path, data) {
 function showSite(visible) {
   signedIn = visible;
   gate.hidden = visible;
+  document.querySelector('.hero').classList.toggle('is-open', visible);
+  byId('logout').hidden = !visible;
   byId('hero-private').hidden = !visible;
   byId('private-content').hidden = !visible;
   if (visible) return;
@@ -56,7 +61,12 @@ function showSite(visible) {
   preview.hidden = true;
   editorMember = null;
   members = [];
+  clocks = [];
+  tickets = [];
+  draft = null;
+  countdowns.replaceChildren();
   cards.replaceChildren();
+  preview.replaceChildren();
 }
 
 function timeOf(departure) {
@@ -69,6 +79,19 @@ function parts(milliseconds) {
     Math.floor(remaining / 60) % 60, remaining % 60];
 }
 
+function countdown(member) {
+  const tile = byId('countdown-template').content.firstElementChild.cloneNode(true);
+  tile.classList.add('tone-' + (member.id - 1) % 4);
+  tile.querySelector('h2').textContent = member.nickname;
+  return {
+    tile,
+    date: timeOf(member.departure),
+    clock: tile.querySelector('.countdown'),
+    parts: [...tile.querySelectorAll('strong')],
+    state: tile.querySelector('.countdown-state'),
+  };
+}
+
 function ticket(member) {
   const card = byId('ticket-template').content.firstElementChild.cloneNode(true);
   card.classList.add('tone-' + (member.id - 1) % 4);
@@ -76,49 +99,43 @@ function ticket(member) {
   card.querySelector('h3').textContent = member.nickname;
   const note = card.querySelector('.ticket-note');
   note.textContent = member.note;
-  const time = card.querySelector('time');
-  if (member.departure) time.dateTime = member.departure + '+08:00';
-  const state = card.querySelector('.ticket-state');
-  const count = card.querySelector('.ticket-clock');
   const date = timeOf(member.departure);
-  time.textContent = date === null ? '最後上班時間待確認' : formatter.format(date);
-  return { card, state, count, date };
+  const time = card.querySelector('time');
+  if (date === null) {
+    const pending = document.createElement('span');
+    pending.className = 'ticket-date-pending';
+    pending.textContent = '待確認';
+    time.replaceWith(pending);
+  } else {
+    time.dateTime = member.departure + '+08:00';
+    time.textContent = formatter.format(date);
+  }
+  return { card, state: card.querySelector('.ticket-state'), date };
 }
 
-let tickets = [];
-let draft = null;
-
 function updateTicket(item, time) {
-  const { date, state, count } = item;
-  if (date === null) {
-    state.textContent = '待確認';
-    count.textContent = '';
-  } else if (date <= time) {
-    state.textContent = '已離站';
-    count.textContent = '下一站見';
-  } else {
-    state.textContent = '倒數中';
-    const [day, hour, min, sec] = parts(date - time);
-    count.textContent = `${day} 天 ${hour} 時 ${min} 分 ${sec} 秒`;
-  }
+  const { date, state } = item;
+  const label = date === null ? '待確認' : date <= time ? '下班啦！' : '倒數中';
+  if (state.textContent !== label) state.textContent = label;
 }
 
 function tick() {
   if (!signedIn) return;
   const time = Date.now();
-  const upcoming = members
-    .filter(member => timeOf(member.departure) > time)
-    .sort((a, b) => a.departure.localeCompare(b.departure))[0];
-  const allDeparted = members.length > 0 &&
-    members.every(member => timeOf(member.departure) !== null && timeOf(member.departure) <= time);
-  byId('countdown').hidden = !upcoming;
-  byId('next-person').textContent = upcoming ? '下一位離站 · ' + upcoming.nickname :
-    allDeparted ? '下一站見' : '等待確認離站時間';
-  byId('next-time').textContent = upcoming ? formatter.format(timeOf(upcoming.departure)) + '（台灣時間）' : '';
-  if (upcoming) {
-    const remaining = parts(timeOf(upcoming.departure) - time);
-    clockParts.forEach((part, i) => part.textContent = i === 0 ? remaining[i] : String(remaining[i]).padStart(2, '0'));
-  }
+  clocks.forEach(({ date, clock, state, parts: digits }) => {
+    const running = date !== null && date > time;
+    clock.hidden = !running;
+    state.hidden = running;
+    if (running) {
+      parts(date - time).forEach((value, index) => {
+        const display = String(value).padStart(index === 0 ? 1 : 2, '0');
+        if (digits[index].textContent !== display) digits[index].textContent = display;
+      });
+    } else {
+      const label = date === null ? '時間待確認' : '下班啦！';
+      if (state.textContent !== label) state.textContent = label;
+    }
+  });
   tickets.forEach(item => updateTicket(item, time));
   if (draft) updateTicket(draft, time);
 }
@@ -144,6 +161,9 @@ function renderMembers(newMembers, focusId = members[selected]?.id) {
   members = newMembers;
   const index = members.findIndex(member => member.id === focusId);
   selected = index < 0 ? 0 : index;
+  clocks = members.map(countdown);
+  countdowns.replaceChildren(...clocks.map(({ tile }) => tile));
+  byId('group-empty').hidden = members.length > 0;
   tickets = members.map(ticket);
   cards.replaceChildren(...tickets.map(({ card }) => card));
   if (!members.length) {
@@ -167,7 +187,7 @@ async function loadEditor() {
     byId('editor-name').textContent = member.nickname;
     byId('departure').value = member.departure || '';
     byId('note').value = member.note;
-    byId('editor-intro').textContent = '更新後，群組成員就能在卡牌上看到你確認的時間。';
+    byId('editor-intro').textContent = '儲存後，大家就能看到你的倒數。';
     byId('editor-status').textContent = '';
     editorForm.hidden = false;
     byId('edit-section').scrollIntoView({ block: 'start' });
