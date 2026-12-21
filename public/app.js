@@ -9,6 +9,8 @@ const countdowns = byId('group-countdowns');
 const membersSection = byId('members-title').closest('section');
 const rotationToggle = byId('rotation-toggle');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const rotationStepMs = 8000;
+const interactionPauseMs = 2000;
 const formatter = new Intl.DateTimeFormat('zh-TW', {
   timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit',
   hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
@@ -25,12 +27,11 @@ let clocks = [];
 let tickets = [];
 let draft = null;
 let rotationPosition = 0;
-let rotationGoal = 0;
 let rotationFrame = 0;
 let rotationTimer = 0;
+let rotationResumeAt = 0;
 let rotationVisible = false;
 let rotationPaused = false;
-let pointerOverCards = false;
 let drag = null;
 let arcRadius = 0;
 
@@ -65,8 +66,8 @@ function showSite(visible) {
   byId('hero-private').hidden = !visible;
   byId('private-content').hidden = !visible;
   if (visible) return;
-  cancelAnimationFrame(rotationFrame);
-  clearTimeout(rotationTimer);
+  stopRotation();
+  rotationResumeAt = 0;
   drag = null;
   carousel.classList.remove('is-dragging');
   byId('site-status').textContent = '';
@@ -164,6 +165,10 @@ function drawArc(position) {
   const count = tickets.length;
   if (!count) return;
   const front = wrapIndex(Math.round(position), count);
+  selected = front % members.length;
+  const indexLabel = `${selected + 1} / ${members.length}`;
+  const index = byId('card-index');
+  if (index.textContent !== indexLabel) index.textContent = indexLabel;
   tickets.forEach(({ card }, index) => {
     // The hidden rear half is where each card wraps around the loop.
     const offset = wrapIndex(index - position + count / 2, count) - count / 2;
@@ -183,50 +188,46 @@ function drawArc(position) {
   });
 }
 
-function scheduleRotation(delay = 5600) {
+function stopRotation() {
   clearTimeout(rotationTimer);
-  if (!signedIn || members.length < 2 || rotationPaused || reducedMotion.matches ||
-      !rotationVisible || document.hidden || pointerOverCards || drag ||
-      (membersSection.contains(document.activeElement) && document.activeElement !== rotationToggle &&
-       document.activeElement.matches(':focus-visible'))) return;
-  rotationTimer = setTimeout(() => moveArc(rotationGoal + 1, { automatic: true }), delay);
+  cancelAnimationFrame(rotationFrame);
+  rotationFrame = 0;
 }
 
-function moveArc(target, { automatic = false, immediate = false } = {}) {
-  if (!members.length) return;
-  cancelAnimationFrame(rotationFrame);
-  clearTimeout(rotationTimer);
-  const from = rotationPosition;
-  rotationGoal = target;
-  const duration = immediate || reducedMotion.matches ? 0 : automatic ? 1650 : 460;
-  const finish = () => {
-    drawArc(target);
-    selected = wrapIndex(Math.round(target), members.length);
-    byId('card-index').textContent = `${selected + 1} / ${members.length}`;
-    if (!automatic && !immediate) {
-      byId('card-announcement').textContent = `${members[selected].nickname}，第 ${selected + 1} 張卡片`;
-    }
-    scheduleRotation(automatic || immediate ? 5600 : 8500);
-  };
-  if (!duration || target === from) {
-    finish();
+function scheduleRotation() {
+  stopRotation();
+  if (!signedIn || members.length < 2 || rotationPaused || reducedMotion.matches ||
+      !rotationVisible || document.hidden || drag) return;
+  const delay = rotationResumeAt - performance.now();
+  if (delay > 0) {
+    rotationTimer = setTimeout(scheduleRotation, delay);
     return;
   }
-  const start = performance.now();
+  let previousTime = performance.now();
   function frame(time) {
-    const progress = Math.min(1, (time - start) / duration);
-    if (progress >= 1) {
-      finish();
-      return;
-    }
-    const eased = progress * progress * (3 - 2 * progress);
-    drawArc(from + (target - from) * eased);
+    const elapsed = Math.max(0, time - previousTime);
+    previousTime = Math.max(previousTime, time);
+    drawArc(wrapIndex(rotationPosition + elapsed / rotationStepMs, tickets.length));
     rotationFrame = requestAnimationFrame(frame);
   }
   rotationFrame = requestAnimationFrame(frame);
 }
 
+function resumeAfterInteraction() {
+  rotationResumeAt = performance.now() + interactionPauseMs;
+  scheduleRotation();
+}
+
+function stepArc(direction) {
+  if (members.length < 2 || drag) return;
+  drawArc(Math.round(rotationPosition) + direction);
+  byId('card-announcement').textContent = `${members[selected].nickname}，第 ${selected + 1} 張卡片`;
+  resumeAfterInteraction();
+}
+
 function renderMembers(newMembers, focusId = members[selected]?.id) {
+  const preservePosition = members[selected]?.id === focusId &&
+    newMembers.length === members.length && newMembers.every((member, index) => member.id === members[index].id);
   members = newMembers;
   const index = members.findIndex(member => member.id === focusId);
   selected = index < 0 ? 0 : index;
@@ -250,11 +251,8 @@ function renderMembers(newMembers, focusId = members[selected]?.id) {
   byId('card-index').textContent = '';
   byId('card-announcement').textContent = '';
   byId('controls').hidden = members.length < 2;
-  if (members.length) moveArc(selected, { immediate: true });
-  else {
-    cancelAnimationFrame(rotationFrame);
-    clearTimeout(rotationTimer);
-  }
+  if (members.length) drawArc(preservePosition ? rotationPosition : selected);
+  scheduleRotation();
   tick();
 }
 
@@ -328,35 +326,24 @@ byId('logout').addEventListener('click', async () => {
   }
 });
 
-byId('previous').addEventListener('click', () => moveArc(rotationGoal - 1));
-byId('next').addEventListener('click', () => moveArc(rotationGoal + 1));
+byId('previous').addEventListener('click', () => stepArc(-1));
+byId('next').addEventListener('click', () => stepArc(1));
 membersSection.addEventListener('keydown', event => {
   if (members.length < 2) return;
   if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
     event.preventDefault();
-    moveArc(rotationGoal + (event.key === 'ArrowRight' ? 1 : -1));
+    stepArc(event.key === 'ArrowRight' ? 1 : -1);
   }
 });
 rotationToggle.addEventListener('click', () => {
   rotationPaused = !rotationPaused;
   rotationToggle.textContent = rotationPaused ? '繼續輪播' : '暫停輪播';
-  if (rotationPaused) moveArc(Math.round(rotationPosition));
-  else scheduleRotation();
-});
-carousel.addEventListener('pointerenter', event => {
-  if (event.pointerType !== 'mouse') return;
-  pointerOverCards = true;
-  clearTimeout(rotationTimer);
-});
-carousel.addEventListener('pointerleave', event => {
-  if (event.pointerType !== 'mouse') return;
-  pointerOverCards = false;
-  scheduleRotation();
+  if (rotationPaused) stopRotation();
+  else resumeAfterInteraction();
 });
 carousel.addEventListener('pointerdown', event => {
   if (members.length < 2 || drag || !event.isPrimary || event.button !== 0) return;
-  clearTimeout(rotationTimer);
-  cancelAnimationFrame(rotationFrame);
+  stopRotation();
   drag = {
     id: event.pointerId, x: event.clientX, y: event.clientY, from: rotationPosition, horizontal: false,
   };
@@ -375,20 +362,13 @@ carousel.addEventListener('pointermove', event => {
 
 function endDrag(event) {
   if (drag?.id !== event.pointerId) return;
-  const start = Math.round(drag.from);
-  const dx = event.clientX - drag.x;
-  let target = Math.round(rotationPosition);
-  if (event.type !== 'pointerup') target = start;
-  else if (drag.horizontal && Math.abs(dx) >= 28 && target === start) target += dx < 0 ? 1 : -1;
   drag = null;
   carousel.classList.remove('is-dragging');
-  moveArc(target);
+  resumeAfterInteraction();
 }
 carousel.addEventListener('pointerup', endDrag);
 carousel.addEventListener('pointercancel', endDrag);
 carousel.addEventListener('lostpointercapture', endDrag);
-membersSection.addEventListener('focusin', () => scheduleRotation());
-membersSection.addEventListener('focusout', () => queueMicrotask(() => scheduleRotation()));
 document.addEventListener('visibilitychange', () => scheduleRotation());
 
 new IntersectionObserver(([entry]) => {
@@ -403,7 +383,6 @@ new ResizeObserver(([entry]) => {
 
 function updateMotionPreference() {
   rotationToggle.hidden = reducedMotion.matches;
-  if (reducedMotion.matches && !drag) moveArc(Math.round(rotationPosition), { immediate: true });
   scheduleRotation();
 }
 reducedMotion.addEventListener('change', updateMotionPreference);
