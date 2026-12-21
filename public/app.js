@@ -37,7 +37,7 @@ async function api(path, data) {
   if (!response.ok) {
     const error = new Error(payload.error || '操作未完成，請稍後再試。');
     error.status = response.status;
-    if (response.status === 401 && path !== 'login') showSite(false);
+    if (response.status === 401 && signedIn && path !== 'login') showSite(false);
     throw error;
   }
   return payload;
