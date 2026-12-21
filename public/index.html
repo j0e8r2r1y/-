@@ -41,13 +41,15 @@
             <h2 id="members-title">朋友的卡片</h2>
             <div id="controls" class="controls" hidden>
               <button type="button" id="previous" aria-label="上一張卡牌">‹</button>
+              <button type="button" id="rotation-toggle" class="rotation-toggle">暫停輪播</button>
               <button type="button" id="next" aria-label="下一張卡牌">›</button>
             </div>
           </div>
-          <div id="carousel" class="carousel" aria-label="夥伴卡牌預覽">
+          <div id="carousel" class="carousel" role="region" aria-label="可拖移的夥伴卡牌">
             <div id="cards" class="cards"></div>
           </div>
-          <p id="card-index" class="card-index" aria-live="polite"></p>
+          <p id="card-index" class="card-index"></p>
+          <p id="card-announcement" class="sr-only" role="status"></p>
         </div>
       </section>
 

@@ -183,11 +183,21 @@ button:hover:not(:disabled) { background: #ffcd9e; }
   font-weight: 850;
   letter-spacing: -.025em;
 }
-.controls { display: flex; gap: 8px; }
+.controls { display: flex; gap: 8px; align-items: center; }
 .controls button, .secondary { color: #4c364e; background: transparent; border-color: #b89eaa; }
 .controls button { width: 46px; border-radius: 50%; padding: 0 0 4px; font-size: 1.7rem; line-height: 1; }
-.carousel { touch-action: pan-y; overflow: hidden; perspective: 950px; }
-.cards { min-height: 358px; position: relative; width: 100%; }
+.controls .rotation-toggle { width: auto; padding: 0 .65rem; border-radius: 24px; font-size: .83rem; white-space: nowrap; }
+.carousel { overflow: hidden; perspective: 950px; }
+.carousel:focus-visible { outline: 2px solid #b34f2d; outline-offset: 3px; border-radius: 14px; }
+.carousel.is-interactive { touch-action: pan-y pinch-zoom; cursor: grab; user-select: none; }
+.carousel.is-dragging { cursor: grabbing; }
+.cards {
+  min-height: 358px;
+  display: grid;
+  align-items: start;
+  justify-items: center;
+  padding-block: 32px 56px;
+}
 .carousel.is-empty .cards { min-height: 130px; }
 .empty { text-align: center; margin-top: 2rem; color: var(--muted); }
 .ticket {
@@ -215,15 +225,14 @@ button:hover:not(:disabled) { background: #ffcd9e; }
   mask-image: radial-gradient(ellipse at right top, black, transparent 55%);
 }
 .cards .ticket {
-  position: absolute;
-  top: 30px;
-  left: 50%;
-  transition: transform .35s ease, opacity .35s ease;
+  grid-area: 1 / 1;
+  width: min(440px, 77%);
+  opacity: var(--card-alpha, 0);
+  transform: translate3d(var(--card-x, 0px), var(--card-y, 0px), 0)
+    rotate(var(--card-tilt, 0deg)) rotateY(var(--card-turn, 0deg)) scale(var(--card-scale, 1));
+  transform-origin: center 45%;
+  backface-visibility: hidden;
 }
-.ticket.is-center { transform: translateX(-50%) rotate(-1deg); z-index: 2; }
-.ticket.is-left { transform: translateX(-111%) rotate(-6deg) rotateY(26deg) scale(.84); opacity: .73; }
-.ticket.is-right { transform: translateX(11%) rotate(7deg) rotateY(-26deg) scale(.84); opacity: .73; }
-.ticket.is-away { transform: translateX(-50%) scale(.74); opacity: 0; visibility: hidden; }
 .tone-1 { --tint: #c9dfad; --wash: #e8ecd7; }
 .tone-2 { --tint: #b9dbf5; --wash: #e3ecf8; }
 .tone-3 { --tint: #ebcafa; --wash: #f3e4f4; }
@@ -282,10 +291,10 @@ button:hover:not(:disabled) { background: #ffcd9e; }
   .hero-inner, .editor-grid { grid-template-columns: 1fr; }
   .hero-inner { min-height: unset; gap: 32px; padding-block: 90px 48px; }
   .hero.is-open .hero-inner { min-height: unset; padding-block: 78px 40px; }
-  .ticket.is-left { transform: translateX(-69%) rotate(-6deg) rotateY(20deg) scale(.85); }
-  .ticket.is-right { transform: translateX(-31%) rotate(6deg) rotateY(-20deg) scale(.85); }
 }
 @media (max-width: 500px) {
+  .section-top { flex-wrap: wrap; gap: .55rem; }
+  .controls button { width: 44px; }
   #group-countdowns { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .friend-countdown { min-height: 124px; }
   .countdown { gap: 3px; }
